@@ -1,0 +1,4 @@
+server.log
+server.err.log
+.DS_Store
+*.tmp.*

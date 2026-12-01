@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sesiones de Claude</title>
+  <style>
+    :root {
+      --bg: #0c0d10;
+      --surface: #111318;
+      --surface-hover: #161922;
+      --surface-subtle: #14171f;
+      --border: #1e222b;
+      --border-strong: #2b313e;
+      --text: #eceef2;
+      --text-secondary: #8a909e;
+      --text-muted: #596070;
+      --green: #34d399;
+      --gray-dot: #4b5563;
+      --danger: #f87171;
+      --danger-bg: rgba(248, 113, 113, 0.1);
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      padding: 24px 24px 56px;
+    }
+
+    .app {
+      max-width: 1220px;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .header-title {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--text);
+    }
+
+    .header-summary {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .header-summary .dot-sep {
+      margin: 0 6px;
+      color: var(--text-muted);
+    }
+
+    .header-summary .active-num {
+      color: var(--green);
+      font-weight: 500;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .sync-time {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn-ghost {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-family: var(--sans);
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .btn-ghost:hover {
+      background: var(--surface-hover);
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    /* Toolbar */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .toolbar-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      border-bottom: 1px solid transparent;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-secondary);
+      padding: 6px 10px;
+      font-size: 12.5px;
+      font-weight: 500;
+      font-family: var(--sans);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+    }
+
+    .tab-btn.active {
+      color: var(--text);
+      border-bottom-color: var(--text);
+    }
+
+    .tab-count {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      font-family: var(--mono);
+    }
+
+    .tab-btn.active .tab-count {
+      color: var(--text-secondary);
+    }
+
+    .view-switch {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .view-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 500;
+      font-family: var(--sans);
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+
+    .view-btn:hover {
+      color: var(--text);
+    }
+
+    .view-btn.active {
+      background: var(--surface-hover);
+      color: var(--text);
+      box-shadow: inset 0 0 0 1px var(--border-strong);
+    }
+
+    .search-wrap {
+      position: relative;
+      width: 280px;
+      max-width: 100%;
+    }
+
+    .search-input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      padding: 6px 28px 6px 10px;
+      font-size: 12.5px;
+      font-family: var(--sans);
+      outline: none;
+      transition: border-color 0.12s ease;
+    }
+
+    .search-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .search-input:focus {
+      border-color: var(--border-strong);
+    }
+
+    .search-kbd {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 0 4px;
+      pointer-events: none;
+    }
+
+    /* Group section */
+    .group-section {
+      margin-bottom: 22px;
+    }
+
+    .group-bar {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 2px 8px;
+    }
+
+    .group-title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .group-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .group-path {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      word-break: break-all;
+    }
+
+    .group-meta {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* Table */
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      min-width: 720px;
+    }
+
+    thead th {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-subtle);
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    thead th.sortable {
+      cursor: pointer;
+      transition: color 0.12s ease;
+    }
+
+    thead th.sortable:hover {
+      color: var(--text-secondary);
+    }
+
+    thead th.sorted {
+      color: var(--text);
+    }
+
+    .sort-arrow {
+      margin-left: 4px;
+      font-size: 10px;
+      color: var(--text-secondary);
+    }
+
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background 0.1s ease;
+    }
+
+    tbody tr:last-child {
+      border-bottom: none;
+    }
+
+    tbody tr:hover {
+      background: var(--surface-hover);
+    }
+
+    td {
+      padding: 10px 12px;
+      vertical-align: middle;
+    }
+
+    .col-status { width: 92px; }
+    .col-closes { width: 78px; text-align: right; }
+    .col-time { width: 140px; white-space: nowrap; }
+    .col-actions { width: 312px; text-align: right; white-space: nowrap; }
+
+    th.col-closes { text-align: right; }
+    th.col-actions { text-align: right; }
+
+    /* Status indicator */
+    .status-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .status-dot.active {
+      background: var(--green);
+      box-shadow: 0 0 6px rgba(52, 211, 153, 0.5);
+    }
+
+    .status-dot.closed {
+      background: var(--gray-dot);
+    }
+
+    .status-text.active { color: var(--text); }
+    .status-text.closed { color: var(--text-secondary); }
+
+    /* Session cell */
+    .session-name {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+      max-width: 380px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .session-name.untitled {
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    .session-id {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 1px;
+    }
+
+    /* Project cell */
+    .proj-name {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .proj-cwd {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      margin-top: 1px;
+    }
+
+    /* Numeric cells */
+    .closes-val {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .time-val {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Action buttons */
+    .actions-group {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    .btn-action {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 5px;
+      padding: 4px 9px;
+      font-size: 11.5px;
+      font-weight: 500;
+      font-family: var(--sans);
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+
+    .btn-action:hover {
+      background: #1d222d;
+      border-color: var(--border-strong);
+    }
+
+    .btn-action.primary {
+      background: #e6e8ec;
+      border-color: #e6e8ec;
+      color: #0c0d10;
+      font-weight: 600;
+    }
+
+    .btn-action.primary:hover {
+      background: #ffffff;
+      border-color: #ffffff;
+    }
+
+    .btn-action.mono {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .btn-action.mono:hover {
+      color: var(--text);
+    }
+
+    .btn-del {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      border-radius: 5px;
+      width: 26px;
+      height: 25px;
+      display: inline-grid;
+      place-items: center;
+      font-size: 14px;
+      line-height: 1;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .btn-del:hover {
+      color: var(--danger);
+      background: var(--danger-bg);
+      border-color: rgba(248, 113, 113, 0.25);
+    }
+
+    .empty-state {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 42px 20px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 12.5px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: #181c24;
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      padding: 8px 13px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-family: var(--sans);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transform: translateY(6px);
+      pointer-events: none;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+      z-index: 50;
+    }
+
+    .toast.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 720px) {
+      body { padding: 16px 12px 48px; }
+      .search-wrap { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="header-left">
+        <h1 class="header-title">Sesiones de Claude</h1>
+        <div class="header-summary">
+          <span class="active-num" id="sum-active">0 activas</span>
+          <span class="dot-sep">&middot;</span>
+          <span id="sum-closed">0 cerradas</span>
+          <span class="dot-sep">&middot;</span>
+          <span id="sum-total">0 total</span>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <span class="sync-time" id="sync-time">--:--:--</span>
+        <button class="btn-ghost" id="refresh-btn" title="Refrescar (R)">Refrescar</button>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <div class="tabs" role="tablist" aria-label="Filtrar sesiones">
+          <button class="tab-btn active" data-filter="all">
+            Todas <span class="tab-count" id="cnt-all">0</span>
+          </button>
+          <button class="tab-btn" data-filter="active">
+            Activas <span class="tab-count" id="cnt-active">0</span>
+          </button>
+          <button class="tab-btn" data-filter="closed">
+            Cerradas <span class="tab-count" id="cnt-closed">0</span>
+          </button>
+        </div>
+
+        <div class="view-switch" role="group" aria-label="Modo de vista">
+          <button class="view-btn active" data-view="table">Tabla</button>
+          <button class="view-btn" data-view="grouped">Por proyecto</button>
+        </div>
+      </div>
+
+      <div class="search-wrap">
+        <input
+          id="search-input"
+          class="search-input"
+          type="search"
+          placeholder="Filtrar por título, proyecto, ruta o ID..."
+          autocomplete="off"
+        />
+        <span class="search-kbd">/</span>
+      </div>
+    </div>
+
+    <main id="main"></main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const state = {
+      sessions: [],
+      filter: 'all',
+      view: 'table',
+      query: '',
+      sortKey: 'last_closed_at',
+      sortDir: 'desc',
+    };
+
+    const mainEl = document.getElementById('main');
+    const searchInput = document.getElementById('search-input');
+    const toastEl = document.getElementById('toast');
+    const syncTimeEl = document.getElementById('sync-time');
+    let toastTimer = null;
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('visible');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.classList.remove('visible');
+      }, 1800);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatExactDate(iso) {
+      if (!iso) return 'Sin fecha';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return iso;
+      return d.toLocaleString('es-CO', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      });
+    }
+
+    function formatRelativeTime(iso) {
+      if (!iso) return '—';
+      const ts = Date.parse(iso);
+      if (Number.isNaN(ts)) return iso;
+      const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+      if (diffSec < 60) return `hace ${diffSec} s`;
+      const diffMin = Math.floor(diffSec / 60);
+      if (diffMin < 60) return `hace ${diffMin} min`;
+      const diffHrs = Math.floor(diffMin / 60);
+      if (diffHrs < 24) return `hace ${diffHrs} h`;
+      const diffDays = Math.floor(diffHrs / 24);
+      if (diffDays < 30) return `hace ${diffDays} d`;
+      return new Date(ts).toLocaleDateString('es-CO');
+    }
+
+    async function copyText(text, label) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        showToast(label || 'Copiado al portapapeles');
+      } catch (err) {
+        showToast('Error al copiar: ' + err.message);
+      }
+    }
+
+    async function openSession(sessionId) {
+      try {
+        const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/open`, {
+          method: 'POST',
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || `HTTP ${res.status}`);
+        }
+        showToast(data.action === 'focused' ? 'Enfocando en Ghostty...' : 'Abriendo en Ghostty...');
+      } catch (err) {
+        showToast('No se pudo abrir: ' + err.message);
+      }
+    }
+
+    async function deleteSession(sessionId) {
+      try {
+        const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}`, {
+          method: 'DELETE',
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        showToast('Sesión eliminada');
+        await fetchSessions();
+      } catch (err) {
+        showToast('No se pudo eliminar: ' + err.message);
+      }
+    }
+
+    function getFiltered() {
+      const q = state.query.trim().toLowerCase();
+      return state.sessions.filter((s) => {
+        if (state.filter === 'active' && !s.active) return false;
+        if (state.filter === 'closed' && s.active) return false;
+        if (!q) return true;
+        return (
+          (s.session_name || '').toLowerCase().includes(q) ||
+          (s.project_name || '').toLowerCase().includes(q) ||
+          (s.cwd || '').toLowerCase().includes(q) ||
+          (s.session_id || '').toLowerCase().includes(q) ||
+          (s.reason || '').toLowerCase().includes(q)
+        );
+      });
+    }
+
+    function sortList(list) {
+      const dir = state.sortDir === 'asc' ? 1 : -1;
+      const key = state.sortKey;
+
+      return [...list].sort((a, b) => {
+        if (key === 'active') {
+          if (a.active !== b.active) return ((a.active ? 1 : 0) - (b.active ? 1 : 0)) * dir;
+        }
+        if (key === 'session_name') {
+          const vA = (a.session_name || a.session_id || '').toLowerCase();
+          const vB = (b.session_name || b.session_id || '').toLowerCase();
+          return vA.localeCompare(vB) * dir;
+        }
+        if (key === 'project_name') {
+          const vA = (a.project_name || '').toLowerCase();
+          const vB = (b.project_name || '').toLowerCase();
+          return vA.localeCompare(vB) * dir;
+        }
+        if (key === 'close_count') {
+          return ((a.close_count || 0) - (b.close_count || 0)) * dir;
+        }
+        if (key === 'last_closed_at') {
+          if (a.active !== b.active && state.sortDir === 'desc') {
+            return a.active ? -1 : 1;
+          }
+          const tA = a.last_closed_at ? Date.parse(a.last_closed_at) : 0;
+          const tB = b.last_closed_at ? Date.parse(b.last_closed_at) : 0;
+          return (tA - tB) * dir;
+        }
+        return 0;
+      });
+    }
+
+    function renderRow(s, includeProjectCol) {
+      const fullCmd = s.cwd
+        ? `cd "${s.cwd}" && claude --resume ${s.session_id}`
+        : `claude --resume ${s.session_id}`;
+      const resumeCmd = `claude --resume ${s.session_id}`;
+      const shortId = s.session_id.length > 13 ? `${s.session_id.slice(0, 8)}…${s.session_id.slice(-4)}` : s.session_id;
+
+      const statusHtml = s.active
+        ? `<span class="status-cell"><span class="status-dot active"></span><span class="status-text active">Activa</span></span>`
+        : `<span class="status-cell"><span class="status-dot closed"></span><span class="status-text closed">Cerrada</span></span>`;
+
+      const sessionTitle = s.session_name
+        ? `<div class="session-name" title="${escapeHtml(s.session_name)}">${escapeHtml(s.session_name)}</div>`
+        : `<div class="session-name untitled">Sin título</div>`;
+
+      const projectColHtml = includeProjectCol
+        ? `<td>
+             <div class="proj-name">${escapeHtml(s.project_name || '—')}</div>
+             <div class="proj-cwd" title="${escapeHtml(s.cwd || '')}">${escapeHtml(s.cwd || '—')}</div>
+           </td>`
+        : '';
+
+      const closesLabel = s.close_count > 0 ? `${s.close_count}x` : '—';
+      const relTime = s.active && !s.in_db ? 'ahora' : formatRelativeTime(s.last_closed_at);
+      const exactTime = formatExactDate(s.last_closed_at);
+
+      const deleteBtn = s.in_db
+        ? `<button class="btn-del" data-delete="${escapeHtml(s.session_id)}" title="Eliminar del historial" aria-label="Eliminar">&times;</button>`
+        : `<span style="display:inline-block;width:26px"></span>`;
+
+      const openLabel = s.active ? 'Enfocar' : 'Abrir';
+      const openTitle = s.active ? 'Enfocar pestaña abierta en Ghostty' : 'Abrir en Ghostty';
+
+      return `
+        <tr>
+          <td class="col-status">${statusHtml}</td>
+          <td>
+            ${sessionTitle}
+            <div class="session-id" title="${escapeHtml(s.session_id)}">${escapeHtml(shortId)}</div>
+          </td>
+          ${projectColHtml}
+          <td class="col-closes"><span class="closes-val">${closesLabel}</span></td>
+          <td class="col-time"><span class="time-val" title="${escapeHtml(exactTime)}">${escapeHtml(relTime)}</span></td>
+          <td class="col-actions">
+            <div class="actions-group">
+              <button class="btn-action primary" data-open="${escapeHtml(s.session_id)}" title="${openTitle}">${openLabel}</button>
+              <button class="btn-action" data-copy="${escapeHtml(fullCmd)}" data-toast="Copiado: cd + claude --resume">Copiar</button>
+              <button class="btn-action mono" data-copy="${escapeHtml(resumeCmd)}" data-toast="Copiado: claude --resume" title="Copiar solo claude --resume">--resume</button>
+              ${deleteBtn}
+            </div>
+          </td>
+        </tr>
+      `;
+    }
+
+    function thHtml(label, key, extraClass, sortable) {
+      if (!sortable) {
+        return `<th class="${extraClass || ''}">${label}</th>`;
+      }
+      const isSorted = state.sortKey === key;
+      const arrow = isSorted ? (state.sortDir === 'asc' ? '↑' : '↓') : '';
+      return `<th class="sortable ${isSorted ? 'sorted' : ''} ${extraClass || ''}" data-sort="${key}">${label}<span class="sort-arrow">${arrow}</span></th>`;
+    }
+
+    function render() {
+      const filtered = getFiltered();
+
+      if (filtered.length === 0) {
+        mainEl.innerHTML = `<div class="empty-state">No hay sesiones que coincidan con los filtros actuales.</div>`;
+        return;
+      }
+
+      if (state.view === 'table') {
+        const sorted = sortList(filtered);
+        mainEl.innerHTML = `
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  ${thHtml('Estado', 'active', 'col-status', true)}
+                  ${thHtml('Sesión', 'session_name', '', true)}
+                  ${thHtml('Proyecto', 'project_name', '', true)}
+                  ${thHtml('Cierres', 'close_count', 'col-closes', true)}
+                  ${thHtml('Última actividad', 'last_closed_at', 'col-time', true)}
+                  ${thHtml('Acciones', '', 'col-actions', false)}
+                </tr>
+              </thead>
+              <tbody>
+                ${sorted.map((s) => renderRow(s, true)).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+        return;
+      }
+
+      const groups = new Map();
+      for (const s of filtered) {
+        const key = s.cwd || '(Sin ruta)';
+        if (!groups.has(key)) {
+          groups.set(key, {
+            cwd: key,
+            projectName: s.project_name || 'Sin proyecto',
+            items: [],
+          });
+        }
+        groups.get(key).items.push(s);
+      }
+
+      const sectionsHtml = Array.from(groups.values())
+        .map((g) => {
+          const activeInGroup = g.items.filter((i) => i.active).length;
+          const metaLabel = activeInGroup > 0
+            ? `${activeInGroup} activa · ${g.items.length} total`
+            : `${g.items.length} ${g.items.length === 1 ? 'sesión' : 'sesiones'}`;
+
+          return `
+            <section class="group-section">
+              <div class="group-bar">
+                <div class="group-title-wrap">
+                  <span class="group-name">${escapeHtml(g.projectName)}</span>
+                  <span class="group-path">${escapeHtml(g.cwd)}</span>
+                </div>
+                <span class="group-meta">${metaLabel}</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th class="col-status">Estado</th>
+                      <th>Sesión</th>
+                      <th class="col-closes">Cierres</th>
+                      <th class="col-time">Última actividad</th>
+                      <th class="col-actions">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${g.items.map((s) => renderRow(s, false)).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          `;
+        })
+        .join('');
+
+      mainEl.innerHTML = sectionsHtml;
+    }
+
+    async function fetchSessions() {
+      try {
+        const res = await fetch('/api/sessions', { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        state.sessions = Array.isArray(data.sessions) ? data.sessions : [];
+
+        const active = data.active_count ?? 0;
+        const closed = data.closed_count ?? 0;
+        const total = data.total_count ?? state.sessions.length;
+
+        document.getElementById('sum-active').textContent = `${active} ${active === 1 ? 'activa' : 'activas'}`;
+        document.getElementById('sum-closed').textContent = `${closed} ${closed === 1 ? 'cerrada' : 'cerradas'}`;
+        document.getElementById('sum-total').textContent = `${total} total`;
+
+        document.getElementById('cnt-all').textContent = total;
+        document.getElementById('cnt-active').textContent = active;
+        document.getElementById('cnt-closed').textContent = closed;
+
+        const nowDate = data.updated_at ? new Date(data.updated_at) : new Date();
+        syncTimeEl.textContent = nowDate.toLocaleTimeString('es-CO', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: false,
+        });
+
+        render();
+      } catch (err) {
+        syncTimeEl.textContent = 'error';
+      }
+    }
+
+    document.querySelectorAll('[data-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-filter]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.filter = btn.dataset.filter;
+        render();
+      });
+    });
+
+    document.querySelectorAll('[data-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-view]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.view = btn.dataset.view;
+        render();
+      });
+    });
+
+    searchInput.addEventListener('input', (e) => {
+      state.query = e.target.value;
+      render();
+    });
+
+    document.getElementById('refresh-btn').addEventListener('click', () => {
+      fetchSessions();
+      showToast('Actualizado');
+    });
+
+    mainEl.addEventListener('click', (e) => {
+      const sortTh = e.target.closest('[data-sort]');
+      if (sortTh) {
+        const key = sortTh.dataset.sort;
+        if (state.sortKey === key) {
+          state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+          state.sortKey = key;
+          state.sortDir = key === 'session_name' || key === 'project_name' ? 'asc' : 'desc';
+        }
+        render();
+        return;
+      }
+
+      const openBtn = e.target.closest('[data-open]');
+      if (openBtn) {
+        openSession(openBtn.dataset.open);
+        return;
+      }
+
+      const copyBtn = e.target.closest('[data-copy]');
+      if (copyBtn) {
+        copyText(copyBtn.dataset.copy, copyBtn.dataset.toast);
+        return;
+      }
+
+      const delBtn = e.target.closest('[data-delete]');
+      if (delBtn) {
+        deleteSession(delBtn.dataset.delete);
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      const inInput = document.activeElement === searchInput;
+      if (e.key === '/' && !inInput) {
+        e.preventDefault();
+        searchInput.focus();
+      } else if (e.key === 'Escape' && inInput) {
+        searchInput.value = '';
+        state.query = '';
+        searchInput.blur();
+        render();
+      } else if (e.key === 'r' && !inInput && !e.metaKey && !e.ctrlKey) {
+        fetchSessions();
+        showToast('Actualizado');
+      }
+    });
+
+    fetchSessions();
+    setInterval(fetchSessions, 5000);
+  </script>
+</body>
+</html>

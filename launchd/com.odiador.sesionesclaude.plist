@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.odiador.sesionesclaude</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/odiador/.nvm/versions/node/v24.13.1/bin/node</string>
+    <string>/Users/odiador/.claude/session-dashboard/server.js</string>
+  </array>
+
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PORT</key>
+    <string>3847</string>
+    <key>HOST</key>
+    <string>127.0.0.1</string>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+
+  <key>RunAtLoad</key>
+  <true/>
+
+  <key>KeepAlive</key>
+  <true/>
+
+  <key>StandardOutPath</key>
+  <string>/Users/odiador/.claude/session-dashboard/server.log</string>
+
+  <key>StandardErrorPath</key>
+  <string>/Users/odiador/.claude/session-dashboard/server.err.log</string>
+</dict>
+</plist>
