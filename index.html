@@ -822,28 +822,31 @@
     .tag-list {
       display: flex;
       flex-wrap: wrap;
-      gap: 4px;
-      margin-top: 5px;
+      gap: 6px;
+      margin-top: 6px;
+      min-width: 180px;
     }
 
     .tag-chip {
       display: inline-flex;
       align-items: center;
-      background: var(--surface-subtle);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      color: var(--text-secondary);
-      padding: 1px 6px;
+      background: rgba(99, 102, 241, 0.14);
+      border: 1px solid rgba(129, 140, 248, 0.35);
+      border-radius: 999px;
+      color: #a5b4fc;
+      padding: 2px 9px;
       font-size: 11px;
+      font-weight: 500;
       font-family: var(--mono);
       cursor: pointer;
+      white-space: nowrap;
       transition: border-color 0.12s ease, color 0.12s ease, background 0.12s ease;
     }
 
     .tag-chip:hover {
-      border-color: var(--border-strong);
-      color: var(--text);
-      background: #1a1e28;
+      border-color: rgba(165, 180, 252, 0.65);
+      color: #e0e7ff;
+      background: rgba(99, 102, 241, 0.24);
     }
 
     .modal-tags-view {
@@ -1298,7 +1301,7 @@
       const seen = new Set();
       const out = [];
       for (const part of String(raw || '').split(',')) {
-        const tag = part.trim().slice(0, 32);
+        const tag = part.trim().replace(/^#+/, '').trim().slice(0, 32);
         if (!tag) continue;
         const key = tag.toLowerCase();
         if (seen.has(key)) continue;
@@ -1334,7 +1337,7 @@
         const currentTags = parseTagsInput(noteTagsInputEl.value);
         if (currentTags.length > 0) {
           noteModalTagsViewEl.innerHTML = currentTags
-            .map((t) => `<span class="tag-chip">#${escapeHtml(t)}</span>`)
+            .map((t) => `<span class="tag-chip">${escapeHtml(t)}</span>`)
             .join('');
           noteModalTagsViewEl.style.display = 'flex';
         } else {
@@ -1498,14 +1501,17 @@
       const openTitle = s.active ? 'Enfocar pestaña abierta en Ghostty' : 'Abrir en Ghostty';
       const noteVal = typeof s.note === 'string' ? s.note : '';
       const tags = Array.isArray(s.tags) ? s.tags : [];
-      const firstLine = noteVal.split('\n').map((l) => l.trim()).find((l) => l.length > 0) || '';
+      const firstLine = noteVal
+        .split('\n')
+        .map((l) => l.replace(/^#+\s*/, '').trim())
+        .find((l) => l.length > 0) || '';
       const noteTriggerHtml = firstLine
         ? `<button class="note-trigger" data-note-open="${escapeHtml(s.session_id)}" title="${escapeHtml(noteVal)}"><span class="note-dot"></span><span class="note-preview">${escapeHtml(firstLine)}</span></button>`
         : `<button class="note-trigger empty" data-note-open="${escapeHtml(s.session_id)}" title="Añadir nota o tags">${tags.length ? 'Editar nota' : '+ Nota'}</button>`;
 
       const tagsHtml = tags.length > 0
         ? `<div class="tag-list">${tags
-            .map((t) => `<button class="tag-chip" type="button" data-tag-filter="${escapeHtml(t)}" title="Filtrar por #${escapeHtml(t)}">#${escapeHtml(t)}</button>`)
+            .map((t) => `<button class="tag-chip" type="button" data-tag-filter="${escapeHtml(t)}" title="Filtrar por ${escapeHtml(t)}">${escapeHtml(t)}</button>`)
             .join('')}</div>`
         : '';
 

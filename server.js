@@ -69,7 +69,7 @@ function normalizeTags(input) {
   const result = [];
   for (const item of rawList) {
     if (typeof item !== 'string') continue;
-    const tag = item.trim().slice(0, 32);
+    const tag = item.trim().replace(/^#+/, '').trim().slice(0, 32);
     if (!tag) continue;
     const key = tag.toLowerCase();
     if (seen.has(key)) continue;
