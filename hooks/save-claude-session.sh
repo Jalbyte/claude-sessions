@@ -39,7 +39,8 @@ if [ -n "$SESSION_ID" ]; then
       project_name: $proj,
       last_closed_at: $ts,
       close_count: (((.[$sid].close_count) // 0) + 1),
-      reason: $reason
+      reason: $reason,
+      note: (.[$sid].note // "")
     }' "$DB_FILE" > "$TMP_FILE"; then
     mv "$TMP_FILE" "$DB_FILE"
   else

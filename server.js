@@ -15,30 +15,69 @@ const PORT = Number(process.env.PORT) || 3847;
 const HOST = process.env.HOST || '127.0.0.1';
 const CLAUDE_DIR = path.join(os.homedir(), '.claude');
 const DB_FILE = path.join(CLAUDE_DIR, 'sessions_db.json');
+const NOTES_FILE = path.join(CLAUDE_DIR, 'session_notes.json');
 const PROJECTS_DIR = path.join(CLAUDE_DIR, 'projects');
 const INDEX_FILE = path.join(__dirname, 'index.html');
 
 const CHUNK_BYTES = 256 * 1024;
 const metadataCache = new Map();
 
-function readDb() {
+function readJsonObject(filePath) {
   try {
-    if (!fs.existsSync(DB_FILE)) return {};
-    const raw = fs.readFileSync(DB_FILE, 'utf8').trim();
+    if (!fs.existsSync(filePath)) return {};
+    const raw = fs.readFileSync(filePath, 'utf8').trim();
     if (!raw) return {};
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
   } catch (err) {
-    console.error('Error reading sessions_db.json:', err.message);
+    console.error(`Error reading ${path.basename(filePath)}:`, err.message);
     return {};
   }
 }
 
-function writeDbAtomic(data) {
-  fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
-  const tmpFile = `${DB_FILE}.tmp.${process.pid}.${Date.now()}`;
+function writeJsonAtomic(filePath, data) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const tmpFile = `${filePath}.tmp.${process.pid}.${Date.now()}`;
   fs.writeFileSync(tmpFile, JSON.stringify(data, null, 2) + '\n', 'utf8');
-  fs.renameSync(tmpFile, DB_FILE);
+  fs.renameSync(tmpFile, filePath);
+}
+
+function readDb() {
+  return readJsonObject(DB_FILE);
+}
+
+function writeDbAtomic(data) {
+  writeJsonAtomic(DB_FILE, data);
+}
+
+function readNotes() {
+  return readJsonObject(NOTES_FILE);
+}
+
+function writeNotesAtomic(data) {
+  writeJsonAtomic(NOTES_FILE, data);
+}
+
+function normalizeTags(input) {
+  let rawList = [];
+  if (Array.isArray(input)) {
+    rawList = input;
+  } else if (typeof input === 'string') {
+    rawList = input.split(',');
+  }
+  const seen = new Set();
+  const result = [];
+  for (const item of rawList) {
+    if (typeof item !== 'string') continue;
+    const tag = item.trim().slice(0, 32);
+    if (!tag) continue;
+    const key = tag.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(tag);
+    if (result.length >= 12) break;
+  }
+  return result;
 }
 
 function encodeProjectSlug(cwd) {
@@ -271,6 +310,7 @@ function scanProjectsJsonl() {
 
 async function buildSessionsPayload() {
   const db = readDb();
+  const notes = readNotes();
   const [activeProcs, { bySlug, bySessionId }] = await Promise.all([
     getActiveClaudeProcesses(),
     Promise.resolve(scanProjectsJsonl()),
@@ -316,6 +356,15 @@ async function buildSessionsPayload() {
       ? path.basename(effectiveCwd)
       : (record.project_name || 'unknown');
 
+    const noteEntry = notes[sid];
+    const noteText =
+      noteEntry && typeof noteEntry.text === 'string'
+        ? noteEntry.text
+        : (typeof record.note === 'string' ? record.note : '');
+    const noteTags = noteEntry && Array.isArray(noteEntry.tags) ? normalizeTags(noteEntry.tags) : [];
+    const noteUpdatedAt =
+      noteEntry && typeof noteEntry.updated_at === 'string' ? noteEntry.updated_at : null;
+
     mergedMap.set(sid, {
       session_id: sid,
       session_name: jsonlMeta ? jsonlMeta.session_name : null,
@@ -324,6 +373,9 @@ async function buildSessionsPayload() {
       last_closed_at: record.last_closed_at || null,
       close_count: Number(record.close_count) || 0,
       reason: record.reason || '',
+      note: noteText,
+      tags: noteTags,
+      note_updated_at: noteUpdatedAt,
       active: activeSessionIds.has(sid),
       in_db: true,
     });
@@ -336,6 +388,7 @@ async function buildSessionsPayload() {
       const jsonlMeta = jsonlItem ? extractJsonlMetadata(jsonlItem.filePath, jsonlItem.mtimeMs) : null;
       const effectiveCwd = (jsonlMeta && jsonlMeta.original_cwd) || activeMeta.cwd || '';
       const effectiveProjectName = effectiveCwd ? path.basename(effectiveCwd) : 'sesión activa';
+      const noteEntry = notes[sid];
 
       mergedMap.set(sid, {
         session_id: sid,
@@ -345,6 +398,9 @@ async function buildSessionsPayload() {
         last_closed_at: activeMeta.mtimeMs ? new Date(activeMeta.mtimeMs).toISOString() : new Date().toISOString(),
         close_count: 0,
         reason: 'active',
+        note: noteEntry && typeof noteEntry.text === 'string' ? noteEntry.text : '',
+        tags: noteEntry && Array.isArray(noteEntry.tags) ? normalizeTags(noteEntry.tags) : [],
+        note_updated_at: noteEntry && typeof noteEntry.updated_at === 'string' ? noteEntry.updated_at : null,
         active: true,
         in_db: false,
       });
@@ -376,6 +432,31 @@ function sendJson(res, statusCode, payload) {
     'Cache-Control': 'no-store',
   });
   res.end(body);
+}
+
+function readJsonBody(req, maxBytes = 16384) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let total = 0;
+    req.on('data', (chunk) => {
+      total += chunk.length;
+      if (total > maxBytes) {
+        reject(new Error('Request body too large'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      try {
+        const raw = Buffer.concat(chunks).toString('utf8').trim();
+        resolve(raw ? JSON.parse(raw) : {});
+      } catch {
+        reject(new Error('Invalid JSON body'));
+      }
+    });
+    req.on('error', reject);
+  });
 }
 
 const server = http.createServer(async (req, res) => {
@@ -481,6 +562,59 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 200, { ok: true, action, session_id: sessionId, cwd: targetCwd });
     } catch (err) {
       sendJson(res, 500, { error: err.message });
+    }
+    return;
+  }
+
+  if (req.method === 'PATCH' && pathname.startsWith('/api/sessions/') && pathname.endsWith('/note')) {
+    const rawId = pathname.slice('/api/sessions/'.length, -'/note'.length);
+    const sessionId = decodeURIComponent(rawId).trim();
+    if (!sessionId || !/^[a-zA-Z0-9_-]+$/.test(sessionId)) {
+      sendJson(res, 400, { error: 'Invalid session_id' });
+      return;
+    }
+
+    try {
+      const body = await readJsonBody(req, 65536);
+      const notes = readNotes();
+      const existing = notes[sessionId] || {};
+
+      const hasNote = Object.prototype.hasOwnProperty.call(body, 'note');
+      const hasTags = Object.prototype.hasOwnProperty.call(body, 'tags');
+
+      const rawNote = hasNote
+        ? (typeof body.note === 'string' ? body.note.replace(/\r\n/g, '\n') : '')
+        : (typeof existing.text === 'string' ? existing.text : '');
+      const text = rawNote.slice(0, 20000);
+      const finalText = text.trim() === '' ? '' : text;
+
+      const tags = hasTags
+        ? normalizeTags(body.tags)
+        : (Array.isArray(existing.tags) ? normalizeTags(existing.tags) : []);
+
+      let updatedAt = null;
+      if (finalText === '' && tags.length === 0) {
+        delete notes[sessionId];
+      } else {
+        updatedAt = new Date().toISOString();
+        notes[sessionId] = {
+          text: finalText,
+          tags,
+          updated_at: updatedAt,
+        };
+      }
+
+      writeNotesAtomic(notes);
+      sendJson(res, 200, {
+        ok: true,
+        session_id: sessionId,
+        note: finalText,
+        tags,
+        note_updated_at: updatedAt,
+      });
+    } catch (err) {
+      const status = err.message === 'Invalid JSON body' || err.message === 'Request body too large' ? 400 : 500;
+      sendJson(res, status, { error: err.message });
     }
     return;
   }
