@@ -708,7 +708,7 @@
         if (!res.ok) {
           throw new Error(data.error || `HTTP ${res.status}`);
         }
-        showToast(data.action === 'focused' ? 'Enfocando en Ghostty...' : 'Abriendo en Ghostty...');
+        showToast(data.message || (data.action === 'focused' ?'Enfocando en Ghostty...' : 'Abriendo en Ghostty...'));
       } catch (err) {
         showToast('No se pudo abrir: ' + err.message);
       }

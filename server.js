@@ -41,8 +41,12 @@ function writeDbAtomic(data) {
   fs.renameSync(tmpFile, DB_FILE);
 }
 
+const IS_WINDOWS = process.platform === 'win32';
+const SESSIONS_DIR = path.join(CLAUDE_DIR, 'sessions');
+
+// Claude Code replaces every non-alphanumeric char (/, ., \, :) with '-' in project dir names
 function encodeProjectSlug(cwd) {
-  return cwd.replace(/[/.]/g, '-');
+  return cwd.replace(/[^a-zA-Z0-9]/g, '-');
 }
 
 function extractUserText(message) {
@@ -159,7 +163,44 @@ function extractJsonlMetadata(filePath, mtimeMs) {
   return data;
 }
 
+function isPidAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err.code === 'EPERM';
+  }
+}
+
+// Windows has no ps/lsof: Claude Code keeps ~/.claude/sessions/<pid>.json with pid, sessionId and cwd
+function getActiveClaudeProcessesWindows() {
+  const activeProcesses = [];
+  let files = [];
+  try {
+    files = fs.readdirSync(SESSIONS_DIR).filter((f) => f.endsWith('.json'));
+  } catch {
+    return activeProcesses;
+  }
+  for (const file of files) {
+    try {
+      const info = JSON.parse(fs.readFileSync(path.join(SESSIONS_DIR, file), 'utf8'));
+      const pid = Number(info.pid);
+      if (!pid || typeof info.sessionId !== 'string' || !isPidAlive(pid)) continue;
+      activeProcesses.push({
+        pid,
+        args: '',
+        resumeSessionId: info.sessionId,
+        cwd: typeof info.cwd === 'string' ? info.cwd : null,
+      });
+    } catch {
+      // Stale or half-written file
+    }
+  }
+  return activeProcesses;
+}
+
 async function getActiveClaudeProcesses() {
+  if (IS_WINDOWS) return getActiveClaudeProcessesWindows();
   const activeProcesses = [];
   try {
     const { stdout } = await execFileAsync('ps', ['-eo', 'pid=,args='], {
@@ -410,7 +451,8 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && pathname.startsWith('/api/sessions/') && pathname.endsWith('/open')) {
     const rawId = pathname.slice('/api/sessions/'.length, -'/open'.length);
     const sessionId = decodeURIComponent(rawId).trim();
-    if (!sessionId || !/^[a-zA-Z0-9_-]+$/.test(sessionId)) {
+    // Must not start with '-': the id is passed to `claude --resume` and must never parse as a flag
+    if (!sessionId || !/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(sessionId)) {
       sendJson(res, 400, { error: 'Invalid session_id' });
       return;
     }
@@ -421,8 +463,20 @@ const server = http.createServer(async (req, res) => {
       const candidateCwd = match && match.cwd ? match.cwd : os.homedir();
       const targetCwd = fs.existsSync(candidateCwd) ? candidateCwd : os.homedir();
 
+      if (IS_WINDOWS) {
+        // shortcut: Windows Terminal cannot focus an existing tab by title, so an active session is not reopened
+        if (match && match.active) {
+          sendJson(res, 200, { ok: true, action: 'active', message: 'La sesión ya está abierta en otra terminal', session_id: sessionId, cwd: targetCwd });
+          return;
+        }
+        // -w 0 = new tab in the most recent Windows Terminal window (creates one if none)
+        await execFileAsync('wt.exe', ['-w', '0', 'new-tab', '-d', targetCwd, 'claude', '--resume', sessionId], { timeout: 5000 });
+        sendJson(res, 200, { ok: true, action: 'opened', message: 'Abriendo en Windows Terminal...', session_id: sessionId, cwd: targetCwd });
+        return;
+      }
+
       const sessionName = match && match.session_name ? match.session_name : '';
-      const cmdStr = `/Users/odiador/.claude/session-dashboard/open-session.sh ${sessionId}`;
+      const cmdStr = `${path.join(__dirname, 'open-session.sh')} ${sessionId}`;
       const appleScript = [
         'on run argv',
         '  set targetCwd to item 1 of argv',

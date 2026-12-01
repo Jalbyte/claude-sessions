@@ -27,3 +27,24 @@ Dashboard web local para gestionar sesiones de Claude Code en macOS, accesible e
    sudo ~/.claude/session-dashboard/setup-domain.sh
    ```
 4. (Opcional) En Raycast: **Extensions → Add Script Directory** → `~/.claude/session-dashboard/raycast`.
+
+## Windows
+
+En Windows el servidor detecta las sesiones activas leyendo `~/.claude/sessions/<pid>.json` (lo escribe Claude Code) en lugar de `ps` + `lsof`, y el botón **Abrir** lanza una pestaña nueva de Windows Terminal (`wt.exe`). Requisitos: Node.js, Windows Terminal y `claude` en el `PATH`.
+
+1. Registrar el hook `SessionEnd` en `%USERPROFILE%\.claude\settings.json` con la versión en Node (no necesita bash ni `jq`):
+   ```json
+   {
+     "hooks": {
+       "SessionEnd": [
+         { "hooks": [{ "type": "command", "command": "node C:/ruta/a/claude-sessions/hooks/save-claude-session.js" }] }
+       ]
+     }
+   }
+   ```
+2. Iniciar el servidor y abrir `http://127.0.0.1:3847`:
+   ```powershell
+   node server.js
+   ```
+
+Limitaciones: una sesión que ya está activa no se puede enfocar (Windows Terminal no permite buscar pestañas por título), así que **Abrir** solo avisa de que ya está abierta. `setup-domain.sh`, `launchd/` y `raycast/` son solo para macOS.
