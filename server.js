@@ -508,6 +508,7 @@ async function buildSessionsPayload() {
     active_count: activeCount,
     closed_count: sessions.length - activeCount,
     total_count: sessions.length,
+    terminal: IS_WINDOWS ? 'Windows Terminal' : 'Ghostty',
     updated_at: new Date().toISOString(),
   };
 }

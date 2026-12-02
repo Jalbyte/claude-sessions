@@ -1118,7 +1118,7 @@
         if (!res.ok) {
           throw new Error(data.error || `HTTP ${res.status}`);
         }
-        showToast(data.message || (data.action === 'focused' ?'Enfocando en Ghostty...' : 'Abriendo en Ghostty...'));
+        showToast(data.message || (data.action === 'focused' ?`Enfocando en ${state.terminal}...` : `Abriendo en ${state.terminal}...`));
       } catch (err) {
         showToast('No se pudo abrir: ' + err.message);
       }
@@ -1498,7 +1498,7 @@
         : `<span style="display:inline-block;width:26px"></span>`;
 
       const openLabel = s.active ? 'Enfocar' : 'Abrir';
-      const openTitle = s.active ? 'Enfocar pestaña abierta en Ghostty' : 'Abrir en Ghostty';
+      const openTitle = s.active ? `Enfocar pestaña abierta en ${state.terminal}` : `Abrir en ${state.terminal}`;
       const noteVal = typeof s.note === 'string' ? s.note : '';
       const tags = Array.isArray(s.tags) ? s.tags : [];
       const firstLine = noteVal
@@ -1641,6 +1641,7 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         state.sessions = Array.isArray(data.sessions) ? data.sessions : [];
+        state.terminal = data.terminal || 'Ghostty';
 
         const active = data.active_count ?? 0;
         const closed = data.closed_count ?? 0;
