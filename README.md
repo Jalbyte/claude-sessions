@@ -78,7 +78,7 @@ En Windows el servidor detecta las sesiones activas leyendo `~/.claude/sessions/
    node server.js
    ```
 
-Limitaciones: una sesión que ya está activa no se puede enfocar (Windows Terminal no permite buscar pestañas por título), así que **Abrir** solo avisa de que ya está abierta. `setup-domain.sh`, `launchd/`, `raycast/` y el `Makefile` son solo para macOS.
+El panel lista todas las sesiones de `~/.claude/projects`, aunque el hook no esté instalado. En una sesión activa, **Enfocar** busca su pestaña de Windows Terminal por título (UI Automation), la selecciona y trae la ventana al frente. Limitaciones: solo se buscan pestañas de Windows Terminal (no VS Code ni otras terminales), y con varias ventanas de Windows Terminal puede quedar al frente otra ventana distinta. `setup-domain.sh`, `launchd/`, `raycast/` y el `Makefile` son solo para macOS.
 
 ## Comandos del Makefile
 
@@ -102,4 +102,3 @@ Limitaciones: una sesión que ya está activa no se puede enfocar (Windows Termi
 ## Contribuir
 
 Consulta [CONTRIBUTING.md](CONTRIBUTING.md) para ver el flujo de ramas, desarrollo local y checklist de Pull Requests.
->>>>>>> main
