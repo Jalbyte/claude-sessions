@@ -1,36 +1,67 @@
 # Claude Sessions Dashboard
 
-Dashboard web local para gestionar sesiones de Claude Code en macOS, accesible en `http://sessions.claude`.
+Dashboard web local para gestionar sesiones de Claude Code en macOS, accesible en **`http://sessions.claude`**.
 
-## Estructura
+## Características
 
-- `server.js`: Servidor HTTP en Node.js puro (`127.0.0.1:3847`).
-  - Lee `~/.claude/sessions_db.json` y enriquece cada sesión con su `session_name` (`customTitle` / `aiTitle` / `agentName`) y `cwd` original desde `~/.claude/projects/*/*.jsonl`.
-  - Detecta sesiones activas en tiempo real (`ps` + `lsof`).
-  - Expone `POST /api/sessions/:id/open` para enfocar la pestaña existente en Ghostty o abrir una nueva vía AppleScript.
-- `index.html`: Interfaz web oscura en formato tabla (ordenable, filtrable por estado, agrupable por proyecto, búsqueda y atajos `/` y `R`).
-- `open-session.sh`: Wrapper `#!/bin/zsh -il` para preservar el `PATH` (`nvm`, `npx`, `ccstatusline`) al abrir sesiones en Ghostty.
-- `setup-domain.sh`: Configura `/etc/hosts` (`127.0.0.1 sessions.claude`) y redirección `pfctl` (`80 -> 3847`) persistente en macOS.
-- `raycast/open-claude-session.sh`: Script Command para Raycast.
-- `hooks/save-claude-session.sh`: Copia de referencia del hook `SessionEnd` instalado en `~/.local/bin/save-claude-session.sh`.
-- `launchd/com.odiador.sesionesclaude.plist`: Copia de referencia del `LaunchAgent` instalado en `~/Library/LaunchAgents/`.
+- **Detección en tiempo real:** identifica sesiones abiertas (`ps` + `lsof`) y sesiones cerradas desde `~/.claude/sessions_db.json`.
+- **Metadatos reales:** lee `customTitle`, `aiTitle`, `agentName` y `cwd` original desde `~/.claude/projects/*/*.jsonl`.
+- **Integración nativa con Ghostty:** botón **Abrir** / **Enfocar** que reutiliza y enfoca la pestaña existente si la sesión ya está abierta, o abre una nueva en la ventana actual manteniendo tu entorno (`nvm`, `npx`, `ccstatusline`).
+- **Notas en Markdown + Tags:** editor modal con vista Markdown renderizada y etiquetas filtrables guardadas en `~/.claude/session_notes.json`.
+- **Vista en tablas:** ordenable por columna, filtrable (*Todas*, *Activas*, *Cerradas*), agrupable por proyecto (`cwd`), con buscador (`/`) y atajo de refresco (`R`).
+- **Raycast:** Script Command incluido en `raycast/open-claude-session.sh`.
 
-## Instalación rápida
+## Requisitos previos (macOS)
 
-1. Copiar `hooks/save-claude-session.sh` a `~/.local/bin/save-claude-session.sh` (`chmod +x`) y configurarlo en el hook `SessionEnd` de `~/.claude/settings.json`.
-2. Copiar `launchd/com.odiador.sesionesclaude.plist` a `~/Library/LaunchAgents/` y cargarlo:
+- **Node.js** >= 18 (`node`)
+- **`jq`** (`brew install jq` o `/usr/bin/jq`)
+- **Ghostty** (`/Applications/Ghostty.app`) para apertura y enfoque directo de pestañas
+
+## Instalación
+
+1. Clonar el repositorio en `~/.claude/session-dashboard`:
    ```zsh
-   launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/com.odiador.sesionesclaude.plist
+   git clone https://github.com/odiador/claude-sessions.git ~/.claude/session-dashboard
+   cd ~/.claude/session-dashboard
    ```
-3. Configurar el dominio local `http://sessions.claude`:
+
+2. Instalar el hook y el servicio `LaunchAgent`:
    ```zsh
-   sudo ~/.claude/session-dashboard/setup-domain.sh
+   make install
    ```
-4. (Opcional) En Raycast: **Extensions → Add Script Directory** → `~/.claude/session-dashboard/raycast`.
+   *(Esto instala `~/.local/bin/save-claude-session.sh`, genera `~/Library/LaunchAgents/com.odiador.sesionesclaude.plist` con tu ruta de `node` y `$HOME`, e inicia el servidor en `http://127.0.0.1:3847`).*
 
-## Windows
+3. Configurar el hook `SessionEnd` en `~/.claude/settings.json`:
+   ```json
+   {
+     "hooks": {
+       "SessionEnd": [
+         {
+           "hooks": [
+             {
+               "type": "command",
+               "command": "/Users/TU_USUARIO/.local/bin/save-claude-session.sh",
+               "async": false
+             }
+           ]
+         }
+       ]
+     }
+   }
+   ```
 
-En Windows el servidor detecta las sesiones activas leyendo `~/.claude/sessions/<pid>.json` (lo escribe Claude Code) en lugar de `ps` + `lsof`, y el botón **Abrir** lanza una pestaña nueva de Windows Terminal (`wt.exe`). Requisitos: Node.js, Windows Terminal y `claude` en el `PATH`.
+4. Habilitar el dominio local `http://sessions.claude` (puerto `80 -> 3847` con `pfctl` + `/etc/hosts`):
+   ```zsh
+   make domain
+   ```
+   *(Pedirá `sudo` para editar `/etc/hosts`, configurar `/etc/pf.conf` y cargar el `LaunchDaemon` persistente).*
+
+5. *(Opcional)* Agregar el comando a **Raycast**:
+   - **Raycast → Extensions → Add Script Directory** → `~/.claude/session-dashboard/raycast`.
+
+## Instalación en Windows
+
+En Windows el servidor detecta las sesiones activas leyendo `~/.claude/sessions/<pid>.json` (que escribe Claude Code) en lugar de `ps` + `lsof`, y el botón **Abrir** lanza una pestaña nueva de Windows Terminal (`wt.exe`). Requisitos: Node.js, Windows Terminal y `claude` en el `PATH`.
 
 1. Registrar el hook `SessionEnd` en `%USERPROFILE%\.claude\settings.json` con la versión en Node (no necesita bash ni `jq`):
    ```json
@@ -47,4 +78,28 @@ En Windows el servidor detecta las sesiones activas leyendo `~/.claude/sessions/
    node server.js
    ```
 
-Limitaciones: una sesión que ya está activa no se puede enfocar (Windows Terminal no permite buscar pestañas por título), así que **Abrir** solo avisa de que ya está abierta. `setup-domain.sh`, `launchd/` y `raycast/` son solo para macOS.
+Limitaciones: una sesión que ya está activa no se puede enfocar (Windows Terminal no permite buscar pestañas por título), así que **Abrir** solo avisa de que ya está abierta. `setup-domain.sh`, `launchd/`, `raycast/` y el `Makefile` son solo para macOS.
+
+## Comandos del Makefile
+
+| Comando | Descripción |
+| --- | --- |
+| `make help` | Lista los comandos disponibles |
+| `make install` | Instala el hook y el `LaunchAgent` |
+| `make domain` | Configura `http://sessions.claude` (`sudo`) |
+| `make start` / `stop` / `restart` | Controla el servicio `LaunchAgent` |
+| `make status` | Verifica el estado del servicio y HTTP |
+| `make logs` | Sigue `server.log` y `server.err.log` |
+| `make dev` | Levanta una instancia local en puerto `3848` |
+| `make check` | Valida sintaxis JS, scripts shell y `.plist` |
+
+## Archivos locales de datos (fuera de Git)
+
+- `~/.claude/sessions_db.json`: historial indexado por `session_id` (actualizado por el hook `SessionEnd`).
+- `~/.claude/session_notes.json`: notas en Markdown y `tags` por `session_id`.
+- `~/.claude/closed_sessions.log`: bitácora de texto plano compatible con el hook original.
+
+## Contribuir
+
+Consulta [CONTRIBUTING.md](CONTRIBUTING.md) para ver el flujo de ramas, desarrollo local y checklist de Pull Requests.
+>>>>>>> main
